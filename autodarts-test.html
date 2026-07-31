@@ -72,7 +72,8 @@
     <p class="uitleg">
       Dit is <b>nog geen</b> koppeling met het toernooischema — gewoon een testtool.
       Zorg dat <code>darts-caller</code> draait (standaard op poort <code>8079</code> van de computer
-      waar je Autodarts-board mee verbonden is). Vul hieronder het adres in en klik op "Verbind".
+      waar je Autodarts-board mee verbonden is). Vul hieronder het adres in en klik op "Verbind"
+      (dit gebruikt Socket.IO, de technologie die darts-caller zelf gebruikt).
       Zodra er iets gegooid wordt of een leg/match eindigt, verschijnen de ruwe berichten hieronder.
       <b>Kopieer een paar berichten (vooral bij het einde van een leg/match) en stuur ze terug</b> —
       dan bouw ik daarmee de exacte vertaling naar het toernooischema.
@@ -82,7 +83,7 @@
   <div class="paneel">
     <h2>Verbinding</h2>
     <div class="rij">
-      <input type="text" id="wsUrl" value="ws://127.0.0.1:8079" placeholder="ws://127.0.0.1:8079">
+      <input type="text" id="wsUrl" value="http://127.0.0.1:8079" placeholder="http://127.0.0.1:8079">
       <button class="knop groen" id="connectBtn">Verbind</button>
       <button class="knop ghost" id="disconnectBtn" disabled>Verbreek</button>
     </div>
@@ -102,8 +103,9 @@
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
 <script>
-let ws = null;
+let socket = null;
 let berichten = [];
 
 function zetStatus(status, tekst) {
@@ -134,23 +136,33 @@ document.getElementById("connectBtn").addEventListener("click", () => {
   if (!url) return;
   zetStatus("bezig", "Verbinden\u2026");
   try {
-    ws = new WebSocket(url);
+    socket = io(url, { transports: ["polling", "websocket"] });
   } catch (e) {
     zetStatus("fout", "Kon geen verbinding maken: " + e.message);
     return;
   }
-  ws.addEventListener("open", () => {
-    zetStatus("ok", "Verbonden met " + url);
+
+  socket.on("connect", () => {
+    zetStatus("ok", "Verbonden met " + url + " (Socket.IO)");
     document.getElementById("connectBtn").disabled = true;
     document.getElementById("disconnectBtn").disabled = false;
   });
-  ws.addEventListener("message", (event) => {
-    voegLogToe(event.data);
+
+  // darts-caller zendt berichten uit onder de event-naam "message"
+  socket.on("message", (data) => {
+    voegLogToe(typeof data === "string" ? data : JSON.stringify(data));
   });
-  ws.addEventListener("error", () => {
-    zetStatus("fout", "Verbindingsfout \u2014 draait darts-caller wel en klopt het adres?");
+
+  // Vang ook alle andere event-namen op, voor het geval het er niet "message" heet
+  socket.onAny((eventNaam, ...args) => {
+    if (eventNaam === "message") return; // al hierboven afgehandeld
+    voegLogToe(JSON.stringify({ event: eventNaam, data: args }));
   });
-  ws.addEventListener("close", () => {
+
+  socket.on("connect_error", (err) => {
+    zetStatus("fout", "Verbindingsfout: " + err.message);
+  });
+  socket.on("disconnect", () => {
     zetStatus("", "Verbinding gesloten");
     document.getElementById("connectBtn").disabled = false;
     document.getElementById("disconnectBtn").disabled = true;
@@ -158,7 +170,7 @@ document.getElementById("connectBtn").addEventListener("click", () => {
 });
 
 document.getElementById("disconnectBtn").addEventListener("click", () => {
-  if (ws) ws.close();
+  if (socket) socket.disconnect();
 });
 document.getElementById("wisBtn").addEventListener("click", () => {
   berichten = [];
