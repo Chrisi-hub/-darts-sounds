@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Autodarts – Verbindingstest</title>
+<style>
+  :root {
+    --zwart: #17181A;
+    --zwart-vlak: #202226;
+    --zwart-vlak2: #2A2C31;
+    --cream: #F2EDE4;
+    --cream-zacht: #B9B3A6;
+    --rood: #C4223A;
+    --rood-donker: #8C1729;
+    --groen: #0E7A54;
+    --goud: #E3B94D;
+    --lijn: #3A3D42;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--zwart); color: var(--cream);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 0 0 60px;
+  }
+  header {
+    background: radial-gradient(circle at 50% -40%, #0A5A3E 0%, var(--zwart) 65%);
+    border-bottom: 3px solid var(--goud);
+    padding: 24px 20px; text-align: center;
+  }
+  header .eyebrow { color: var(--goud); font-size: 11px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; margin: 0 0 6px; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  .wrap { max-width: 800px; margin: 0 auto; padding: 24px 18px 0; }
+  .paneel { background: var(--zwart-vlak); border: 1px solid var(--lijn); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  .paneel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--goud); margin: 0 0 12px; font-weight: 800; }
+
+  .rij { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .rij input { flex: 1; min-width: 200px; font-size: 13.5px; padding: 10px 12px; border-radius: 8px; border: 1.5px solid var(--lijn); background: var(--zwart); color: var(--cream); }
+  .rij input:focus { outline: none; border-color: var(--goud); }
+  .knop { font-size: 13px; font-weight: 700; border: none; border-radius: 8px; padding: 10px 16px; cursor: pointer; background: var(--rood); color: #fff; }
+  .knop:hover { background: var(--rood-donker); }
+  .knop.groen { background: var(--groen); }
+  .knop.ghost { background: transparent; border: 1.5px solid var(--lijn); color: var(--cream); }
+  .knop:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+  .status .bol { width: 10px; height: 10px; border-radius: 50%; background: var(--cream-zacht); }
+  .status .bol.verbonden { background: var(--groen); box-shadow: 0 0 8px var(--groen); }
+  .status .bol.fout { background: var(--rood); }
+
+  .log { background: var(--zwart); border: 1px solid var(--lijn); border-radius: 10px; padding: 10px; height: 420px; overflow-y: auto; font-family: monospace; font-size: 11.5px; }
+  .log-item { border-bottom: 1px dashed var(--lijn); padding: 8px 4px; }
+  .log-item:last-child { border-bottom: none; }
+  .log-item .tijd { color: var(--cream-zacht); margin-right: 8px; }
+  .log-item pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--cream); }
+  .log-leeg { color: var(--cream-zacht); text-align: center; padding: 30px; }
+
+  .uitleg { font-size: 12px; color: var(--cream-zacht); line-height: 1.5; }
+  .uitleg code { background: var(--zwart-vlak2); padding: 1px 5px; border-radius: 4px; color: var(--goud); }
+</style>
+</head>
+<body>
+<header>
+  <p class="eyebrow">Van Dijk · Autodarts-koppeling</p>
+  <h1>Verbindingstest</h1>
+</header>
+
+<div class="wrap">
+  <div class="paneel">
+    <h2>Uitleg</h2>
+    <p class="uitleg">
+      Dit is <b>nog geen</b> koppeling met het toernooischema — gewoon een testtool.
+      Zorg dat <code>darts-caller</code> draait (standaard op poort <code>8079</code> van de computer
+      waar je Autodarts-board mee verbonden is). Vul hieronder het adres in en klik op "Verbind"
+      (dit gebruikt Socket.IO, de technologie die darts-caller zelf gebruikt).
+      Zodra er iets gegooid wordt of een leg/match eindigt, verschijnen de ruwe berichten hieronder.
+      <b>Kopieer een paar berichten (vooral bij het einde van een leg/match) en stuur ze terug</b> —
+      dan bouw ik daarmee de exacte vertaling naar het toernooischema.
+    </p>
+  </div>
+
+  <div class="paneel">
+    <h2>Verbinding</h2>
+    <div class="rij">
+      <input type="text" id="wsUrl" value="http://127.0.0.1:8079" placeholder="http://127.0.0.1:8079">
+      <button class="knop groen" id="connectBtn">Verbind</button>
+      <button class="knop ghost" id="disconnectBtn" disabled>Verbreek</button>
+    </div>
+    <div class="status">
+      <span class="bol" id="statusBol"></span>
+      <span id="statusTekst">Niet verbonden</span>
+    </div>
+  </div>
+
+  <div class="paneel">
+    <h2>Inkomende berichten</h2>
+    <div class="rij">
+      <button class="knop ghost" id="wisBtn">Log wissen</button>
+      <button class="knop ghost" id="kopieerBtn">Kopieer laatste bericht</button>
+    </div>
+    <div class="log" id="log"><div class="log-leeg">Nog geen berichten ontvangen</div></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+let socket = null;
+let berichten = [];
+
+function zetStatus(status, tekst) {
+  const bol = document.getElementById("statusBol");
+  bol.className = "bol" + (status === "ok" ? " verbonden" : status === "fout" ? " fout" : "");
+  document.getElementById("statusTekst").textContent = tekst;
+}
+
+function voegLogToe(data) {
+  berichten.push(data);
+  const log = document.getElementById("log");
+  const leeg = log.querySelector(".log-leeg");
+  if (leeg) leeg.remove();
+
+  const item = document.createElement("div");
+  item.className = "log-item";
+  const tijd = new Date().toLocaleTimeString("nl-NL");
+  let mooi;
+  try { mooi = JSON.stringify(JSON.parse(data), null, 2); }
+  catch (e) { mooi = data; }
+  item.innerHTML = `<span class="tijd">${tijd}</span><pre></pre>`;
+  item.querySelector("pre").textContent = mooi;
+  log.prepend(item);
+}
+
+document.getElementById("connectBtn").addEventListener("click", () => {
+  const url = document.getElementById("wsUrl").value.trim();
+  if (!url) return;
+  zetStatus("bezig", "Verbinden\u2026");
+  try {
+    socket = io(url, { transports: ["polling", "websocket"] });
+  } catch (e) {
+    zetStatus("fout", "Kon geen verbinding maken: " + e.message);
+    return;
+  }
+
+  socket.on("connect", () => {
+    zetStatus("ok", "Verbonden met " + url + " (Socket.IO)");
+    document.getElementById("connectBtn").disabled = true;
+    document.getElementById("disconnectBtn").disabled = false;
+  });
+
+  // darts-caller zendt berichten uit onder de event-naam "message"
+  socket.on("message", (data) => {
+    voegLogToe(typeof data === "string" ? data : JSON.stringify(data));
+  });
+
+  // Vang ook alle andere event-namen op, voor het geval het er niet "message" heet
+  socket.onAny((eventNaam, ...args) => {
+    if (eventNaam === "message") return; // al hierboven afgehandeld
+    voegLogToe(JSON.stringify({ event: eventNaam, data: args }));
+  });
+
+  socket.on("connect_error", (err) => {
+    zetStatus("fout", "Verbindingsfout: " + err.message);
+  });
+  socket.on("disconnect", () => {
+    zetStatus("", "Verbinding gesloten");
+    document.getElementById("connectBtn").disabled = false;
+    document.getElementById("disconnectBtn").disabled = true;
+  });
+});
+
+document.getElementById("disconnectBtn").addEventListener("click", () => {
+  if (socket) socket.disconnect();
+});
+document.getElementById("wisBtn").addEventListener("click", () => {
+  berichten = [];
+  document.getElementById("log").innerHTML = '<div class="log-leeg">Nog geen berichten ontvangen</div>';
+});
+document.getElementById("kopieerBtn").addEventListener("click", () => {
+  if (berichten.length === 0) return;
+  const laatste = berichten[berichten.length - 1];
+  navigator.clipboard.writeText(laatste).then(() => {
+    zetStatus(document.getElementById("statusBol").classList.contains("verbonden") ? "ok" : "", "Laatste bericht gekopieerd \u2713");
+  }).catch(() => {
+    alert(laatste);
+  });
+});
+</script>
+</body>
+</html>
